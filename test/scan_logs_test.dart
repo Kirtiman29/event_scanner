@@ -21,21 +21,23 @@ void main() {
     ];
     final client = MockClient((request) async {
       expect(request.method, 'GET');
-      expect(request.url.path, '/wordpress/get_scan_logs.php');
-      expect(request.url.queryParameters, {'limit': '100'});
+      expect(request.url.path, '/get_scan_logs.php');
+      expect(request.url.queryParameters, {'limit': '500'});
       return http.Response(
         jsonEncode({
           'success': true,
-          'total_records': 6,
+          'total': 6,
           'data': statuses
               .map(
                 (status) => {
+                  'id': 12,
                   'registration_id': 'ticket-1',
-                  'event_id': '8',
+                  'event_id': 'guwahati-2027',
+                  'date_of_event': '2026-11-27',
                   'status': status,
                   'reason': 'Server reason',
-                  'logged_at': '2026-09-19 09:00:00',
-                  'full_name': status == 'FAILED_INVALID' ? null : 'Jane Doe',
+                  'logged_at': '2026-11-27 05:24:03',
+                  'full_name': status == 'FAILED_INVALID' ? ' ' : 'sumit yadav',
                 },
               )
               .toList(),
@@ -48,7 +50,10 @@ void main() {
     final logs = await service.fetchScanLogs();
     expect(logs.map((e) => e.statusCode), [200, 409, 404, 400, 500, 500]);
     expect(logs.where((e) => e.isVerified).length, 1);
-    expect(logs.first.scannedAt, '2026-09-19 09:00:00');
+    expect(logs.first.scannedAt, '2026-11-27 05:24:03');
+    expect(logs.first.eventId, 'guwahati-2027');
+    expect(logs.first.eventDate, '2026-11-27');
+    expect(logs.first.message, 'Server reason');
     expect(logs[2].attendeeName, isNull);
     expect(logs[1].checkedInAt, isNull); // Log time is not first check-in time.
   });
@@ -73,18 +78,23 @@ void main() {
 
   test('Saved event setup is passed in requests', () async {
     SharedPreferences.setMockInitialValues({
-      'gate_event_id': '8',
-      'gate_event_date': '2026-09-19',
+      'gate_event_id': 'guwahati-2027',
+      'gate_event_date': '2026-11-27',
     });
     final client = MockClient((request) async {
       if (request.method == 'GET') {
-        expect(request.url.queryParameters, {'limit': '100'});
+        expect(request.url.path, '/get_scan_logs.php');
+        expect(request.url.queryParameters, {'limit': '500'});
         return http.Response('{"success":true,"data":[]}', 200);
       }
+      expect(
+        request.url.toString(),
+        'https://omnimediaevent.com/wp-json/omnimedia/v1/verify-ticket',
+      );
       final body = jsonDecode(request.body) as Map<String, dynamic>;
-      expect(body['reg_id'], 'ticket');
-      expect(body['event_id'], '8');
-      expect(body['date_of_event'], '2026-09-19');
+      expect(body['registrationId'], 'ticket');
+      expect(body['eventId'], 'guwahati-2027');
+      expect(body['dateOfEvent'], '2026-11-27');
       return http.Response('{"success":true,"message":"Verified"}', 200);
     });
     addTearDown(client.close);

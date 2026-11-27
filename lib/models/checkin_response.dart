@@ -19,6 +19,11 @@ class CheckInResponse {
     required this.statusCode,
   });
 
+  static String? _cleanText(dynamic value) {
+    final text = value?.toString().trim();
+    return (text == null || text.isEmpty) ? null : text;
+  }
+
   factory CheckInResponse.fromJson(
     Map<String, dynamic> json,
     int statusCode, {
@@ -55,9 +60,13 @@ class CheckInResponse {
         dataMap?['event_id'] ??
         fallbackEventId;
 
-    final evDate = json['eventDate'] ??
+    final evDate = json['dateOfEvent'] ??
+        json['date_of_event'] ??
+        json['eventDate'] ??
         json['event_date'] ??
         json['date'] ??
+        dataMap?['dateOfEvent'] ??
+        dataMap?['date_of_event'] ??
         dataMap?['eventDate'] ??
         dataMap?['event_date'] ??
         dataMap?['date'] ??
@@ -72,12 +81,12 @@ class CheckInResponse {
 
     return CheckInResponse(
       success: statusCode == 200 && json['success'] == true,
-      message: json['message']?.toString() ?? 'No response message provided',
-      attendeeName: attendee?.toString(),
-      eventTitle: event?.toString(),
-      eventId: evId?.toString(),
-      eventDate: evDate?.toString(),
-      checkedInAt: checkIn?.toString(),
+      message: _cleanText(json['message']) ?? 'No response message provided',
+      attendeeName: _cleanText(attendee),
+      eventTitle: _cleanText(event),
+      eventId: _cleanText(evId),
+      eventDate: _cleanText(evDate),
+      checkedInAt: _cleanText(checkIn),
       statusCode: statusCode,
     );
   }

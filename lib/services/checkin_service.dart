@@ -12,7 +12,11 @@ class CheckInService {
   static const String _prefSoundKey = 'sound_feedback_enabled';
   static const String _prefEventIdKey = 'gate_event_id';
   static const String _prefEventDateKey = 'gate_event_date';
-  static const String defaultApiUrl = 'https://omnimediaevent.com/checkin.php';
+  static const String defaultApiUrl =
+      'https://omnimediaevent.com/wp-json/omnimedia/v1/verify-ticket';
+  static const String fallbackApiUrl = 'https://omnimediaevent.com/checkin.php';
+  static const String scanLogsUrl =
+      'https://omnimediaevent.com/get_scan_logs.php';
 
   static final CheckInService _instance = CheckInService._internal();
   factory CheckInService() => _instance;
@@ -25,17 +29,25 @@ class CheckInService {
 
   String get apiUrl => defaultApiUrl;
 
-  String _eventId = '8';
+  static String _todayDate() {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  String _eventId = '';
   String get eventId => _eventId;
 
-  String _eventDate = '2026-09-19';
+  String _eventDate = _todayDate();
   String get eventDate => _eventDate;
 
-  Future<List<ScanHistoryItem>> fetchScanLogs({int limit = 100}) async {
+  Future<List<ScanHistoryItem>> fetchScanLogs({int limit = 500}) async {
     if (limit < 1 || limit > 1000) throw ArgumentError.value(limit, 'limit');
-    final uri = Uri.parse(apiUrl)
-        .resolve('get_scan_logs.php')
-        .replace(queryParameters: {'limit': '$limit'});
+    final uri = Uri.parse(
+      scanLogsUrl,
+    ).replace(queryParameters: {'limit': '$limit'});
     final response = await _client
         .get(uri, headers: {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 12));
@@ -67,16 +79,16 @@ class CheckInService {
     final prefs = await SharedPreferences.getInstance();
     _isHapticEnabled = prefs.getBool(_prefHapticKey) ?? true;
     _isSoundEnabled = prefs.getBool(_prefSoundKey) ?? true;
-    _eventId = prefs.getString(_prefEventIdKey) ?? '8';
-    _eventDate = prefs.getString(_prefEventDateKey) ?? '2026-09-19';
+    _eventId = (prefs.getString(_prefEventIdKey) ?? '').trim();
+    _eventDate = prefs.getString(_prefEventDateKey) ?? _todayDate();
   }
 
   Future<void> setEventConfig({
     required String eventId,
     required String eventDate,
   }) async {
-    _eventId = eventId.trim().isEmpty ? '8' : eventId.trim();
-    _eventDate = eventDate.trim().isEmpty ? '2026-09-19' : eventDate.trim();
+    _eventId = eventId.trim();
+    _eventDate = eventDate.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefEventIdKey, _eventId);
     await prefs.setString(_prefEventDateKey, _eventDate);
@@ -145,28 +157,26 @@ class CheckInService {
     return trimmed;
   }
 
-  /// Performs POST request to /checkin.php
+  /// Performs POST request to the Omnimedia ticket verification API.
   Future<CheckInResponse> verifyCheckIn(String registrationId) async {
     final cleanId = extractRegistrationId(registrationId).trim();
 
     if (cleanId.isEmpty) {
       return CheckInResponse(
         success: false,
-        message: 'Incomplete request parameters. registrationId is required.',
+        message: 'Incomplete request. registrationId is required.',
         statusCode: 400,
       );
     }
 
+    final configuredEventId = _eventId.isEmpty ? null : _eventId;
+    final configuredEventDate = _eventDate.isEmpty ? null : _eventDate;
+
     try {
-      final payload = {
-        'reg_id': cleanId,
+      final payload = <String, dynamic>{
         'registrationId': cleanId,
-        'registration_id': cleanId,
-        'event_id': _eventId,
-        'eventId': _eventId,
-        'date_of_event': _eventDate,
-        'event_date': _eventDate,
-        'date': _eventDate,
+        'eventId': ?configuredEventId,
+        'dateOfEvent': ?configuredEventDate,
       };
 
       final response = await _client
@@ -197,8 +207,8 @@ class CheckInService {
       final checkInResponse = CheckInResponse.fromJson(
         data,
         response.statusCode,
-        fallbackEventId: _eventId,
-        fallbackEventDate: _eventDate,
+        fallbackEventId: configuredEventId,
+        fallbackEventDate: configuredEventDate,
       );
 
       // Save to local scan history
@@ -211,8 +221,8 @@ class CheckInService {
         message:
             'Unable to confirm check-in. Check your connection and retry. '
             'If the first request was recorded, the server will return Already Checked In.',
-        eventId: _eventId,
-        eventDate: _eventDate,
+        eventId: configuredEventId,
+        eventDate: configuredEventDate,
         statusCode: 0,
       );
       await _addToHistory(cleanId, errorResponse);

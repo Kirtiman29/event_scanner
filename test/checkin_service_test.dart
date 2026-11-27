@@ -17,24 +17,28 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test(
-    'QR link becomes POST JSON to configured endpoint, never a GET',
+    'QR link becomes POST JSON to primary REST endpoint, never a GET',
     () async {
       final client = MockClient((request) async {
         expect(request.method, 'POST');
         expect(request.url.toString(), CheckInService.defaultApiUrl);
+        expect(
+          request.url.toString(),
+          'https://omnimediaevent.com/wp-json/omnimedia/v1/verify-ticket',
+        );
         expect(request.headers['content-type'], 'application/json');
+        expect(request.headers['accept'], 'application/json');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['registrationId'], id);
-        expect(body['reg_id'], id);
-        expect(body['event_id'], '8');
-        expect(body['date_of_event'], '2026-09-19');
+        expect(body.containsKey('eventId'), isFalse);
+        expect(body['dateOfEvent'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
         return http.Response(
           jsonEncode({
             'success': true,
             'message': 'Attendance verified successfully.',
-            'attendeeName': 'Jane Doe',
-            'eventTitle': 'Global Tech Summit 2026',
-            'checkedInAt': '2026-09-17 17:05:00',
+            'attendeeName': 'sumit yadav',
+            'eventTitle': 'REconnect Summit & Expo 2027 Guwahati',
+            'checkedInAt': '2026-11-27 05:24:03',
           }),
           200,
         );
@@ -43,9 +47,9 @@ void main() {
       final service = await configured(client);
       final result = await service.verifyCheckIn('/checkin.php?id=$id');
       expect(result.isVerified, isTrue);
-      expect(result.attendeeName, 'Jane Doe');
-      expect(result.eventTitle, 'Global Tech Summit 2026');
-      expect(result.checkedInAt, '2026-09-17 17:05:00');
+      expect(result.attendeeName, 'sumit yadav');
+      expect(result.eventTitle, 'REconnect Summit & Expo 2027 Guwahati');
+      expect(result.checkedInAt, '2026-11-27 05:24:03');
       expect(await service.getVerifiedCount(), 1);
     },
   );

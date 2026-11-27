@@ -71,7 +71,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final buffer = StringBuffer();
     buffer.writeln('=== EVENT CHECK-IN ATTENDANCE REPORT ===');
     buffer.writeln(
-      'Source: server logs, latest 100 records (not all-time totals).',
+      'Source: server logs, latest 500 records (not all-time totals).',
     );
     buffer.writeln(
       'Generated: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}',
@@ -403,9 +403,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(
-                      'Server logs · Latest 100 · All events\nCounts and search apply to these records.',
+                      'Server logs · Latest 500 · All events · Counts and search apply to loaded records',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -525,37 +529,51 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   // List
                   Expanded(
                     child: filtered.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(20),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF1F5F9),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.receipt_long_rounded,
-                                    size: 44,
-                                    color: Color(0xFF94A3B8),
+                        ? LayoutBuilder(
+                            builder: (context, constraints) =>
+                                SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.all(20),
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFF1F5F9),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.receipt_long_rounded,
+                                              size: 44,
+                                              color: Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            _history.isEmpty
+                                                ? 'No tickets scanned yet'
+                                                : 'No records matching search',
+                                            style: const TextStyle(
+                                              color: Color(0xFF64748B),
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  _history.isEmpty
-                                      ? 'No tickets scanned yet'
-                                      : 'No records matching search',
-                                  style: const TextStyle(
-                                    color: Color(0xFF64748B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
                           )
                         : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: 4,
@@ -781,10 +799,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ],
                     ),
+                    if (item.message.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        item.message,
+                        style: const TextStyle(
+                          color: Color(0xFF475569),
+                          fontSize: 12,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                     if (item.eventTitle != null ||
                         item.eventId != null ||
                         item.eventDate != null) ...[
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
@@ -841,7 +871,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Row(
                       children: [
                         const Icon(
@@ -857,6 +887,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             fontSize: 11,
                           ),
                         ),
+                        if (item.registrationId.isNotEmpty) ...[
+                          const Text(
+                            ' · ',
+                            style: TextStyle(
+                              color: Color(0xFFCBD5E1),
+                              fontSize: 11,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              item.registrationId,
+                              style: const TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 10,
+                                fontFamily: 'monospace',
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],

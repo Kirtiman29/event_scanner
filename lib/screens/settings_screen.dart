@@ -72,30 +72,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final eventId = _eventIdController.text.trim();
     final eventDate = _eventDateController.text.trim();
 
-    if (eventId.isEmpty || eventDate.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter both Event ID and Date of Event.'),
-          backgroundColor: Color(0xFFDC2626),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
     await _service.setEventConfig(
       eventId: eventId,
       eventDate: eventDate,
     );
 
     if (mounted) {
+      final eventLabel = eventId.isEmpty ? 'All events' : 'Event $eventId';
+      final dateLabel = eventDate.isEmpty ? 'no date filter' : eventDate;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
             children: [
               const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
               const SizedBox(width: 8),
-              Text('Event #$eventId ($eventDate) saved!'),
+              Expanded(child: Text('$eventLabel ($dateLabel) saved!')),
             ],
           ),
           backgroundColor: const Color(0xFF059669),
@@ -175,7 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             Text(
-                              'Required by server check-in API',
+                              'Optional filter for server check-in API',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF64748B),
@@ -190,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                   // Event ID Input Field
                   const Text(
-                    'Event ID (event_id)',
+                    'Event ID / Slug (eventId - Optional)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -206,7 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'e.g. 8',
+                      hintText: 'e.g. guwahati-2027 or 8 (optional)',
                       hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
                       prefixIcon: const Icon(
                         Icons.tag_rounded,
@@ -240,7 +231,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                   // Event Date Input Field
                   const Text(
-                    'Date of Event (date_of_event)',
+                    'Date of Event (dateOfEvent - Optional)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -256,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'YYYY-MM-DD (e.g. 2026-09-19)',
+                      hintText: 'YYYY-MM-DD (e.g. 2026-11-27)',
                       hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
                       prefixIcon: const Icon(
                         Icons.calendar_month_rounded,
