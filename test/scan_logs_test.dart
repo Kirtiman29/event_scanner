@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:event_scanner/models/scan_history_item.dart';
+import 'package:event_scanner/screens/history_screen.dart';
 import 'package:event_scanner/services/checkin_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,7 +13,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('Fetches all-event logs and maps every backend status', () async {
+  test('Fetches all-event logs via primary REST route and maps every backend status', () async {
     final statuses = [
       'SUCCESS',
       'ALREADY_VERIFIED',
@@ -21,7 +24,7 @@ void main() {
     ];
     final client = MockClient((request) async {
       expect(request.method, 'GET');
-      expect(request.url.path, '/get_scan_logs.php');
+      expect(request.url.path, '/wp-json/omnimedia/v1/scan-logs');
       expect(request.url.queryParameters, {'limit': '500'});
       return http.Response(
         jsonEncode({
@@ -58,6 +61,78 @@ void main() {
     expect(logs[1].checkedInAt, isNull); // Log time is not first check-in time.
   });
 
+  test('Falls back to get_scan_logs.php when primary REST route returns 404', () async {
+    final requestedPaths = <String>[];
+    final client = MockClient((request) async {
+      requestedPaths.add(request.url.path);
+      if (request.url.path == '/wp-json/omnimedia/v1/scan-logs') {
+        return http.Response('{"code":"rest_no_route"}', 404);
+      }
+      expect(request.url.path, '/get_scan_logs.php');
+      expect(request.url.queryParameters, {'limit': '500'});
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'total': 2,
+          'data': [
+            {
+              'id': 15,
+              'registration_id': '',
+              'event_id': '',
+              'date_of_event': '',
+              'status': 'FAILED_MISSING_DATA',
+              'reason': 'Incomplete request. registrationId is required.',
+              'logged_at': '2026-11-27 12:39:10',
+              'full_name': ' ',
+            },
+            {
+              'id': 13,
+              'registration_id': 'e76d948d-ab94-48aa-a595-9176a5ff763e',
+              'event_id': 'guwahati-2027',
+              'date_of_event': '2027-02-27',
+              'status': 'SUCCESS',
+              'reason': 'Checked in successfully.',
+              'logged_at': '2026-11-27 12:30:55',
+              'full_name': 'DEEPAK YADAV',
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final service = CheckInService.withClient(client);
+    final logs = await service.fetchScanLogs();
+    expect(requestedPaths, [
+      '/wp-json/omnimedia/v1/scan-logs',
+      '/get_scan_logs.php',
+    ]);
+    expect(logs, hasLength(2));
+    expect(logs[0].attendeeName, isNull);
+    expect(logs[0].eventId, isNull);
+    expect(logs[1].attendeeName, 'DEEPAK YADAV');
+    expect(logs[1].isVerified, isTrue);
+  });
+
+  testWidgets('HistoryScreen renders server logs including empty fields without layout errors', (tester) async {
+    final item = ScanHistoryItem.fromServerJson({
+      'id': 13,
+      'registration_id': 'e76d948d-ab94-48aa-a595-9176a5ff763e',
+      'event_id': 'guwahati-2027',
+      'date_of_event': '2027-02-27',
+      'status': 'SUCCESS',
+      'reason': 'Checked in successfully.',
+      'logged_at': '2026-11-27 12:30:55',
+      'full_name': 'DEEPAK YADAV',
+    });
+    expect(item.attendeeName, 'DEEPAK YADAV');
+    await tester.pumpWidget(
+      const MaterialApp(home: HistoryScreen(isActive: false)),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   for (final body in [
     '<html>Error</html>',
     '{"success":false}',
@@ -83,7 +158,7 @@ void main() {
     });
     final client = MockClient((request) async {
       if (request.method == 'GET') {
-        expect(request.url.path, '/get_scan_logs.php');
+        expect(request.url.path, '/wp-json/omnimedia/v1/scan-logs');
         expect(request.url.queryParameters, {'limit': '500'});
         return http.Response('{"success":true,"data":[]}', 200);
       }

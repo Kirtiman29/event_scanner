@@ -15,6 +15,8 @@ class CheckInService {
   static const String defaultApiUrl =
       'https://omnimediaevent.com/wp-json/omnimedia/v1/verify-ticket';
   static const String fallbackApiUrl = 'https://omnimediaevent.com/checkin.php';
+  static const String primaryScanLogsUrl =
+      'https://omnimediaevent.com/wp-json/omnimedia/v1/scan-logs';
   static const String scanLogsUrl =
       'https://omnimediaevent.com/get_scan_logs.php';
 
@@ -43,14 +45,28 @@ class CheckInService {
   String _eventDate = _todayDate();
   String get eventDate => _eventDate;
 
+  bool _useLegacyScanLogsEndpoint = false;
+
   Future<List<ScanHistoryItem>> fetchScanLogs({int limit = 500}) async {
     if (limit < 1 || limit > 1000) throw ArgumentError.value(limit, 'limit');
-    final uri = Uri.parse(
-      scanLogsUrl,
-    ).replace(queryParameters: {'limit': '$limit'});
-    final response = await _client
-        .get(uri, headers: {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 12));
+
+    Future<http.Response> getLogs(String baseUrl) {
+      final uri = Uri.parse(
+        baseUrl,
+      ).replace(queryParameters: {'limit': '$limit'});
+      return _client
+          .get(uri, headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 12));
+    }
+
+    var response = await getLogs(
+      _useLegacyScanLogsEndpoint ? scanLogsUrl : primaryScanLogsUrl,
+    );
+    if (!_useLegacyScanLogsEndpoint && response.statusCode == 404) {
+      _useLegacyScanLogsEndpoint = true;
+      response = await getLogs(scanLogsUrl);
+    }
+
     if (response.statusCode != 200) {
       throw Exception(
         'Unable to load server logs (HTTP ${response.statusCode}).',

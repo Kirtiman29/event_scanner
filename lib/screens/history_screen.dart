@@ -18,6 +18,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<ScanHistoryItem> _history = [];
   bool _isLoading = true;
   String? _loadError;
+  String? _syncWarning;
   int _loadGeneration = 0;
 
   @override
@@ -32,26 +33,41 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.isActive) _loadHistory();
+    _loadHistory();
   }
 
   Future<void> _loadHistory() async {
     final generation = ++_loadGeneration;
-    setState(() => _isLoading = true);
+    if (_history.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     try {
       final list = await _service.fetchScanLogs();
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _history = list;
         _loadError = null;
+        _syncWarning = null;
       });
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Failed to load server logs: $error\n$stackTrace');
+      final localHistory = await _service.getHistory();
       if (!mounted || generation != _loadGeneration) return;
-      setState(() {
-        _history = [];
-        _loadError =
-            'Server logs could not be loaded. Check your connection and retry.';
-      });
+      if (localHistory.isNotEmpty) {
+        setState(() {
+          _history = localHistory;
+          _loadError = null;
+          _syncWarning =
+              'Could not load server logs ($error). Showing local device logs.';
+        });
+      } else {
+        setState(() {
+          _history = [];
+          _syncWarning = null;
+          _loadError =
+              'Server logs could not be loaded.\n$error';
+        });
+      }
     } finally {
       if (mounted && generation == _loadGeneration) {
         setState(() => _isLoading = false);
@@ -405,10 +421,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(
-                      'Server logs · Latest 500 · All events · Counts and search apply to loaded records',
-                      style: const TextStyle(
+                      _syncWarning ??
+                          'Server logs · Latest 500 · All events · Counts and search apply to loaded records',
+                      style: TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF64748B),
+                        color: _syncWarning != null
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFF64748B),
                       ),
                       textAlign: TextAlign.center,
                     ),
